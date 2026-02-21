@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Usage: ./file2b64 <file>
+
+input="${1:-}"
+
+if [[ -z "$input" || ! -f "$input" ]]; then
+  echo "File not found or no input provided: $input" >&2
+  exit 1
+fi
+
+# Pick cross-platform base64 options
+if base64 --help 2>&1 | grep -q -- '-w '; then
+  B64_CMD=(base64 -w 0)
+else
+  B64_CMD=(base64) # macOS default has no -w
+fi
+
+mime="$(file --mime-type -b "$input")"
+output="${input}.txt"
+
+b64="$("${B64_CMD[@]}" "$input")"
+
+if [[ "$mime" == image/* ]]; then
+  printf '<img src="data:%s;base64,%s">' "$mime" "$b64" > "$output"
+  echo "Image data URI saved to: $output"
+else
+  printf '%s' "$b64" > "$output"
+  echo "Base64 string saved to: $output"
+fi

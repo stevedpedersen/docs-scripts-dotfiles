@@ -1,0 +1,78 @@
+#!/bin/bash
+
+
+function get_message() {
+  local message_key=$1
+  local additional_info=$2
+
+  case $message_key in
+    "request_folder") echo "Enter the folder path to compress:" ;;
+    "error_folder") echo "Error: The specified folder does not exist." ;;
+    "request_destination") echo "Do you want to save the zip file in the same directory as the folder? (y/n)" ;;
+    "request_new_destination") echo "Enter the destination directory path:" ;;
+    "error_destination") echo "Error: The destination directory does not exist." ;;
+    "removing_files") echo "Removing unnecessary files from the folder..." ;;
+    "creating_zip") echo "Creating zip file without unnecessary directory structure..." ;;
+    "zip_success") echo "Clean zip created successfully: $additional_info" ;;
+  esac
+}
+
+# Ask for the folder path and remove single quotes
+function get_folder_path() {
+  get_message "request_folder"
+  read folder_path
+  folder_path="${folder_path//\'/}"  # Remove single quotes
+
+  if [ ! -d "$folder_path" ]; then
+    get_message "error_folder"
+    exit 1
+  fi
+}
+
+# Ask and set the zip destination
+function set_zip_destination() {
+  get_message "request_destination"
+  read same_directory
+
+  if [[ "$same_directory" =~ ^[Nn]$ ]]; then
+    get_message "request_new_destination"
+    read destination
+    destination="${destination//\'/}"  # Remove single quotes
+    if [ ! -d "$destination" ]; then
+      get_message "error_destination"
+      exit 1
+    fi
+  else
+    destination="$(dirname "$folder_path")"
+  fi
+}
+
+# Remove unnecessary files before zipping
+function clean_folder() {
+  get_message "removing_files"
+  find "$folder_path" \( -name "__MACOSX" -o -name ".DS_Store" -o -name "._*" \) -exec rm -rf {} +
+}
+
+# Create the zip without including unnecessary directory structure
+function create_clean_zip() {
+  zip_name="$destination/$(basename "$folder_path").zip"
+
+  get_message "creating_zip"
+  (
+    cd "$(dirname "$folder_path")" || exit
+    zip -r "$zip_name" "$(basename "$folder_path")"
+  )
+
+  get_message "zip_success" "$zip_name"
+}
+
+# Main function
+function main() {
+  get_folder_path
+  set_zip_destination
+  clean_folder
+  create_clean_zip
+}
+
+# Start main script
+main

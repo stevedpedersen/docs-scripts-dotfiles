@@ -1,0 +1,29 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+command -v zip >/dev/null || { echo "zip not found" >&2; exit 127; }
+
+dir_name="$(basename "$PWD")"
+dest="../${dir_name}.zip"
+[[ -e "$dest" ]] && { i=1; while [[ -e "../${dir_name}-${i}.zip" ]]; do ((i++)); done; dest="../${dir_name}-${i}.zip"; }
+
+# Whitelist of dotfiles to include
+KEEP_DOTFILES=(.project .gitignore .editorconfig .gitattributes)
+
+# Start with all non-dot entries at top level
+mapfile -t files < <(find . -mindepth 1 -maxdepth 1 ! -name '.*' -print)
+
+# Add whitelisted dotfiles if present
+for f in "${KEEP_DOTFILES[@]}"; do
+    [[ -e "$f" ]] && files+=("./$f")
+done
+
+# Exclude OS/junk patterns anywhere in the tree
+exclude_args=(
+    -x '__MACOSX/*' -x '*.DS_Store'
+    -x 'Thumbs.db'  -x 'Desktop.ini'
+    -x '*:Zone.Identifier' -x '*:Zone.Identifier:$DATA'
+)
+
+# Zip the explicit list (recursing for dirs)
+zip -r "$dest" "${files[@]}" "${exclude_args[@]}"
+echo "Created: $dest"

@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+set -Eeuo pipefail
+
+# --- Resolve Python ---
+if command -v python3 >/dev/null 2>&1; then
+    PY=python3
+elif command -v python >/dev/null 2>&1; then
+    PY=python
+else
+    echo "ERROR: Python not found on PATH (tried python3, python)" >&2
+    exit 127
+fi
+
+# --- Resolve this script dir (independent of PWD) ---
+SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" >/dev/null 2>&1 && pwd -P)"
+HELPER="${SCRIPT_DIR}/print-properties-from-iflow-zip.py"
+
+if [[ ! -f "$HELPER" ]]; then
+    echo "ERROR: Helper not found: $HELPER" >&2
+    exit 1
+fi
+
+# --- Source iFlow argument ---
+if [[ $# -lt 1 ]]; then
+    echo "Usage: $(basename "$0") <path-to-iflow .iflw or .zip>" >&2
+    exit 2
+fi
+
+SRC="$1"
+OUT="$2"
+
+# Make absolute without relying on realpath (portable)
+case "$SRC" in
+    /*) ABS_SRC="$SRC" ;;
+    *)  ABS_SRC="$(pwd -P)/$SRC" ;;
+esac
+
+if [[ ! -f "$ABS_SRC" ]]; then
+    echo "ERROR: Not a file: $ABS_SRC" >&2
+    exit 1
+fi
+
+if [[ ! "$OUT" ]]; then
+    echo "sourceFlow: $ABS_SRC"
+    echo "Running python code to extract and print this iFlow's properties..."
+    echo "------------------------"
+    "$PY" "$HELPER" "$ABS_SRC"
+    echo "------------------------"
+    echo "Done."
+else
+    "$PY" "$HELPER" "$ABS_SRC" "--csv" > "$OUT"
+fi
+
+
+# Execute helper
+
+
+

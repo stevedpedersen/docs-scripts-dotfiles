@@ -1,0 +1,75 @@
+#!/usr/bin/env python3
+import argparse
+import os
+import re
+import shlex
+import subprocess
+import sys
+
+
+def eprint(*args):
+    print(*args, file=sys.stderr)
+
+
+def parse_args():
+    parser = argparse.ArgumentParser(
+        description="Run each line or each file in current directory through a command. An easier `xargs`.",
+    )
+    parser.add_argument(
+        "command", type=str, help="The command to run, e.g., `cat {}`"
+    )
+    result = parser.parse_args()
+    if "{}" not in result.command:
+        eprint("command must contain at least one {}")
+        sys.exit(1)
+    return result
+
+
+def delimiters_to_re(delimiters):
+    escaped = map(re.escape, delimiters)
+    re_str = "|".join(escaped)
+    return re.compile(re_str)
+
+
+def run(command, command_arg):
+    command = subprocess.run(
+        command.replace("{}", shlex.quote(command_arg)),
+        stdin=sys.stdin,
+        stdout=sys.stdout,
+        stderr=sys.stderr,
+        shell=True,
+        text=False,
+        check=False,
+    )
+    if command.returncode != 0:
+        sys.exit(command.returncode)
+
+
+def main():
+    args = parse_args()
+
+    delimiters = ["\n", "\r"]
+    delimiters_re = delimiters_to_re(delimiters)
+
+    # Read stdin (non-blocking) and decide if input was given
+    if sys.stdin.isatty():
+        # No stdin given → default to files in current dir
+        command_args = [
+            f for f in os.listdir(".") if os.path.isfile(f)
+        ]
+    else:
+        # Read and split stdin normally
+        all_stdin = sys.stdin.read()
+        command_args = delimiters_re.split(all_stdin)
+
+    for command_arg in command_args:
+        if not command_arg.strip():
+            continue
+        run(
+            command=args.command,
+            command_arg=command_arg,
+        )
+
+
+if __name__ == "__main__":
+    main()

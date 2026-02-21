@@ -1,0 +1,47 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+# Usage: ./datauri_to_file.sh <file.txt>
+
+input="${1:-}"
+if [[ -z "$input" || ! -f "$input" ]]; then
+    echo "File not found or no input provided: $input" >&2
+    exit 1
+fi
+
+raw="$(cat "$input")"
+
+# # Case 1: Full <img ...> tag
+# if [[ "$raw" =~ src=\"data:([^;]+);base64,([A-Za-z0-9+/=]+)\" ]]; then
+#     mime="${BASH_REMATCH[1]}"
+#     b64="${BASH_REMATCH[2]}"
+
+# # Case 2: Raw data URI
+# elif [[ "$raw" =~ ^data:([^;]+);base64,([A-Za-z0-9+/=]+)$ ]]; then
+#     mime="${BASH_REMATCH[1]}"
+#     b64="${BASH_REMATCH[2]}"
+
+# Case 3: Plain base64 (no mime known)
+else
+    mime=""
+    b64="$raw"
+fi
+
+# Determine extension
+if [[ -n "$mime" ]]; then
+    ext="${mime#*/}"
+else
+    # Fallback: binary dump with no extension
+    ext="bin"
+fi
+
+output="${input%.*}.${ext}"
+
+# Decode; macOS base64 uses -D, Linux uses -d
+if base64 --help 2>&1 | grep -q -- '-d'; then
+    echo "$b64" | base64 -d > "$output"
+else
+    echo "$b64" | base64 -D > "$output"
+fi
+
+echo "Decoded file written to: $output"
